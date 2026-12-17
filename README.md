@@ -1,4 +1,4 @@
-# TicketFlow
+# TicketFlow — API de Eventos e Ingressos de Alta Concorrência
 
 > **API RESTful em .NET 8 LTS para gestão de eventos e venda de ingressos sob alta concorrência — prevenindo *overbooking* com Optimistic Concurrency, mensageria assíncrona (RabbitMQ), cache distribuído (Redis) e testes reais com Testcontainers.**
 
@@ -29,8 +29,9 @@ flowchart LR
 ### Organização em Camadas
 - **`TicketFlow.Domain`**: Entidades ricas, regras de negócio, invariantes de domínio e controle de versão (`RowVersion`).
 - **`TicketFlow.Application`**: Casos de uso (*Use Cases*), DTOs e contratos/interfaces desacoplados da infraestrutura.
-- **`TicketFlow.Infrastructure`**: Persistência com Entity Framework Core (MySQL), adaptadores de cache (Redis) e mensageria (RabbitMQ).
-- **`TicketFlow.Api`**: Controllers REST, middlewares globais, injeção de dependências e documentação OpenAPI/Swagger.
+- **`TicketFlow.Infrastructure`**: Persistência híbrida com Entity Framework Core + Dapper (MySQL), adaptadores de cache (Redis) e mensageria (RabbitMQ).
+- **`TicketFlow.Api`**: Controllers REST, Health Checks (`GET /health`), middlewares globais, injeção de dependências e documentação OpenAPI/Swagger.
+- **`TicketFlow.ServiceDefaults` / `TicketFlow.AppHost`**: Configuração de telemetria (.NET Aspire / OpenTelemetry) e orquestração local.
 - **`Tests`**: Suíte de testes automatizados (xUnit + FluentAssertions + **Testcontainers** subindo containers reais no CI).
 
 ---
@@ -78,6 +79,7 @@ docker compose up -d --build
 
 ### Acesso aos Serviços
 - **Swagger UI:** `http://localhost:5000/swagger`
+- **Health Check:** `http://localhost:5000/health`
 - **RabbitMQ Management:** `http://localhost:15672` (`guest` / `guest`)
 - **Seq (Logs Estruturados):** `http://localhost:5341`
 

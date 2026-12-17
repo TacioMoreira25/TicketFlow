@@ -1,11 +1,11 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
 using StackExchange.Redis;
 using System.Text.Json;
 using TicketFlow.Api.BackgroundServices;
+using TicketFlow.Api.HealthChecks;
 using TicketFlow.Api.Middlewares;
 using TicketFlow.Application.Interfaces;
 using TicketFlow.Application.Validators;
@@ -65,29 +65,8 @@ builder.Services.AddScoped<IMessageBusService, RabbitMqService>();
 builder.Services.AddHostedService<EmailWorker>();
 
 builder.Services.AddHealthChecks()
-    .AddCheck("self", () => HealthCheckResult.Healthy("API operacional"))
-    .AddAsyncCheck("mysql", async ct =>
-    {
-        using var scope = builder.Services.BuildServiceProvider().CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        return await db.Database.CanConnectAsync(ct)
-            ? HealthCheckResult.Healthy("MySQL conectado")
-            : HealthCheckResult.Unhealthy("MySQL inacessível");
-    })
-    .AddAsyncCheck("redis", async ct =>
-    {
-        try
-        {
-            using var scope = builder.Services.BuildServiceProvider().CreateScope();
-            var redis = scope.ServiceProvider.GetRequiredService<IConnectionMultiplexer>();
-            await redis.GetDatabase().PingAsync();
-            return HealthCheckResult.Healthy("Redis conectado");
-        }
-        catch (Exception ex)
-        {
-            return HealthCheckResult.Degraded($"Redis indisponível: {ex.Message}");
-        }
-    });
+    .AddCheck<MySqlHealthCheck>("mysql")
+    .AddCheck<RedisHealthCheck>("redis");
 
 var app = builder.Build();
 
