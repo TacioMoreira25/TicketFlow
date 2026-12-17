@@ -109,4 +109,17 @@ public class EventIntegrationTests : IClassFixture<IntegrationTestWebAppFactory>
             ticketNoBanco.OwnerName.Should().Be("Comprador Teste"); // O dono TEM que ser o enviado
         }
     }
+
+    [Fact]
+    public async Task HealthCheck_Should_ReturnOkWithStructuredJson()
+    {
+        var response = await _client.GetAsync("/health");
+
+        response.EnsureSuccessStatusCode();
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");
+
+        var body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("Healthy");
+        body.Should().Contain("mysql");
+    }
 }

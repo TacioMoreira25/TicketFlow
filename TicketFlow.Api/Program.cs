@@ -1,13 +1,16 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Serilog;
+using StackExchange.Redis;
+using System.Text.Json;
+using TicketFlow.Api.BackgroundServices;
+using TicketFlow.Api.Middlewares;
+using TicketFlow.Application.Interfaces;
 using TicketFlow.Application.Validators;
 using TicketFlow.Infrastructure.Data;
-using Microsoft.EntityFrameworkCore;
-using TicketFlow.Application.Interfaces;
 using TicketFlow.Infrastructure.Services;
-using StackExchange.Redis;
-using TicketFlow.Api.BackgroundServices;
-using Serilog;
-using TicketFlow.Api.Middlewares;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -61,6 +64,31 @@ builder.Services.AddScoped<IEventService, EventService>();
 builder.Services.AddScoped<IMessageBusService, RabbitMqService>();
 builder.Services.AddHostedService<EmailWorker>();
 
+builder.Services.AddHealthChecks()
+    .AddCheck("self", () => HealthCheckResult.Healthy("API operacional"))
+    .AddAsyncCheck("mysql", async ct =>
+    {
+        using var scope = builder.Services.BuildServiceProvider().CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.Database.CanConnectAsync(ct)
+            ? HealthCheckResult.Healthy("MySQL conectado")
+            : HealthCheckResult.Unhealthy("MySQL inacessível");
+    })
+    .AddAsyncCheck("redis", async ct =>
+    {
+        try
+        {
+            using var scope = builder.Services.BuildServiceProvider().CreateScope();
+            var redis = scope.ServiceProvider.GetRequiredService<IConnectionMultiplexer>();
+            await redis.GetDatabase().PingAsync();
+            return HealthCheckResult.Healthy("Redis conectado");
+        }
+        catch (Exception ex)
+        {
+            return HealthCheckResult.Degraded($"Redis indisponível: {ex.Message}");
+        }
+    });
+
 var app = builder.Build();
 
 app.UseSerilogRequestLogging();
@@ -77,6 +105,27 @@ app.UseCors("AllowAll");
 app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
+
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        var payload = new
+        {
+            status = report.Status.ToString(),
+            totalDurationMs = Math.Round(report.TotalDuration.TotalMilliseconds, 2),
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2),
+                description = e.Value.Description
+            })
+        };
+        await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
+    }
+});
 
 using (var scope = app.Services.CreateScope())
 {

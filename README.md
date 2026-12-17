@@ -42,6 +42,8 @@ flowchart LR
 | **Condição de corrida (*Overbooking*)** na compra simultânea do último ingresso | **Optimistic Concurrency** (`RowVersion` via EF Core sobre MySQL) | Mantém alta vazão de leitura sem bloquear linhas no banco sob picos de tráfego, falhando de forma controlada (`DbUpdateConcurrencyException`) em conflitos simultâneos. |
 | **Picos de requisições** na confirmação e emissão de ingressos | **Desacoplamento assíncrono via RabbitMQ** | Evita travar o ciclo HTTP esperando processamento secundário, absorvendo rajadas de tráfego com filas duráveis. |
 | **Leituras repetitivas** de disponibilidade de eventos | **Cache distribuído com Redis** | Reduz a pressão de I/O no banco relacional em consultas quentes de catálogo/disponibilidade. |
+| **Consultas de leitura** vs. **Escrita transacional** | **Persistência Híbrida (EF Core + Dapper)** | **Entity Framework Core** garante transações e `RowVersion` na escrita; **Dapper + SQL puro** entrega leituras rápidas sem *overhead* de *change tracking*. |
+| **Observabilidade e Saúde da API** | **Health Checks (`GET /health`) + Serilog/Seq** | Expõe status estruturado em JSON (API, MySQL e Redis) e logs centralizados para diagnóstico rápido em produção. |
 | **Mocks frágeis** que mascaram bugs de concorrência em testes | **Testcontainers (MySQL real no Docker)** | O provedor `EF Core In-Memory` não valida `RowVersion` nem constraints relacionais reais; Testcontainers garante validação fiel no GitHub Actions. |
 
 ---
